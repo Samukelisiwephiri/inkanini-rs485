@@ -1,0 +1,16 @@
+{
+  "name": "inkanini-rs485-gateway",
+  "version": "1.0.0",
+  "description": "Node.js Serial-to-WebSocket Bridge for the Inkanini RS485 Bakery Firewall",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "sim": "node simulator.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "serialport": "^12.0.0",
+    "socket.io": "^4.7.5"
+  }
+}

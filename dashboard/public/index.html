@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inkanini RS485 — Industrial Serial Firewall & SOC Dashboard</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    .landing-page {
+      position: relative;
+      display: grid;
+      min-height: 100vh;
+      min-height: 100svh;
+      place-items: center;
+      overflow: hidden;
+      padding: 32px;
+      color: #eaf6ff;
+      background:
+        radial-gradient(ellipse at 18% 82%, rgba(14, 165, 233, .19), transparent 38%),
+        radial-gradient(ellipse at 86% 12%, rgba(37, 99, 235, .26), transparent 34%),
+        linear-gradient(135deg, #061326 0%, #0c2850 52%, #07172d 100%);
+    }
+    .landing-page::before,
+    .landing-page::after {
+      position: absolute;
+      content: "";
+      pointer-events: none;
+    }
+    .landing-page::before {
+      inset: 0;
+      opacity: .16;
+      background-image:
+        linear-gradient(rgba(125, 211, 252, .18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(125, 211, 252, .18) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: linear-gradient(110deg, transparent, #000 48%, transparent);
+    }
+    .landing-page::after {
+      width: 430px;
+      height: 430px;
+      right: -155px;
+      bottom: -240px;
+      border: 1px solid rgba(125, 211, 252, .14);
+      border-radius: 50%;
+      box-shadow: 0 0 0 34px rgba(125, 211, 252, .025), 0 0 0 72px rgba(125, 211, 252, .02);
+    }
+    #login-bg-canvas { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; }
+    .landing-card {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      width: min(940px, 100%);
+      overflow: hidden;
+      border: 1px solid rgba(148, 203, 255, .22);
+      border-radius: 24px;
+      background: rgba(8, 24, 48, .82);
+      box-shadow: 0 32px 100px rgba(0, 0, 0, .4), inset 0 1px rgba(255,255,255,.06);
+      backdrop-filter: blur(18px);
+    }
+    .landing-copy { padding: clamp(30px, 5vw, 58px); }
+    .landing-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; }
+    .landing-mark {
+      display: grid;
+      width: 46px;
+      height: 46px;
+      place-items: center;
+      border: 1px solid rgba(125, 211, 252, .5);
+      border-radius: 14px;
+      color: #e0f2fe;
+      background: linear-gradient(145deg, rgba(14, 165, 233, .34), rgba(37, 99, 235, .16));
+      box-shadow: inset 0 1px rgba(255,255,255,.16);
+    }
+    .landing-brand strong { display: block; font: 700 14px "JetBrains Mono", monospace; letter-spacing: .04em; }
+    .landing-brand small { display: block; margin-top: 4px; color: #8eabc9; font-size: 11px; }
+    .landing-eyebrow {
+      color: #7dd3fc;
+      font: 700 10px "JetBrains Mono", monospace;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+    .landing-copy h2 {
+      max-width: 510px;
+      margin: 14px 0;
+      color: #f8fbff;
+      font-size: clamp(34px, 5vw, 52px);
+      font-weight: 800;
+      line-height: 1.06;
+      letter-spacing: -.045em;
+    }
+    .landing-copy h2 span {
+      display: block;
+      color: #67d4ff;
+      text-shadow: 0 0 34px rgba(56, 189, 248, .2);
+    }
+    .landing-description {
+      max-width: 480px;
+      margin: 18px 0 28px;
+      color: #b2c5dc;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+    .landing-benefits { display: grid; gap: 14px; }
+    .landing-benefit { display: flex; align-items: flex-start; gap: 12px; }
+    .landing-benefit-icon {
+      flex: 0 0 27px;
+      display: grid;
+      width: 27px;
+      height: 27px;
+      place-items: center;
+      border: 1px solid rgba(103, 212, 255, .22);
+      border-radius: 9px;
+      color: #67d4ff;
+      background: rgba(14, 165, 233, .1);
+      font-size: 12px;
+    }
+    .landing-benefit strong { display: block; color: #e8f4ff; font-size: 12px; }
+    .landing-benefit small { display: block; margin-top: 3px; color: #8fa9c4; font-size: 11px; line-height: 1.5; }
+    .landing-action {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 42px;
+      border-left: 1px solid rgba(148, 203, 255, .14);
+      background:
+        radial-gradient(ellipse at 50% 30%, rgba(14, 165, 233, .13), transparent 55%),
+        rgba(5, 17, 36, .44);
+    }
+    .landing-console {
+      padding: 20px;
+      border: 1px solid rgba(103, 212, 255, .2);
+      border-radius: 16px;
+      background: rgba(5, 18, 38, .68);
+      box-shadow: 0 16px 42px rgba(0,0,0,.2);
+    }
+    .landing-console-top { display: flex; align-items: center; justify-content: space-between; color: #8fa9c4; font: 600 9px "JetBrains Mono", monospace; letter-spacing: .1em; }
+    .landing-live { display: inline-flex; align-items: center; gap: 7px; color: #6ee7b7; }
+    .landing-live i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
+    .landing-line {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      margin: 28px 0;
+    }
+    .landing-device { padding: 12px 6px; border: 1px solid rgba(125, 211, 252, .15); border-radius: 10px; text-align: center; }
+    .landing-device b { display: block; color: #e5f4ff; font-size: 10px; }
+    .landing-device small { display: block; margin-top: 5px; color: #839db8; font-size: 9px; }
+    .landing-firewall { color: #67d4ff; font-size: 19px; filter: drop-shadow(0 0 9px rgba(56,189,248,.55)); }
+    .landing-console-caption { padding-top: 13px; border-top: 1px solid rgba(125,211,252,.12); color: #8fa9c4; font-size: 10px; line-height: 1.6; }
+    .landing-console-caption strong { color: #d7edff; }
+    .landing-enter {
+      width: 100%;
+      margin-top: 22px;
+      padding: 14px 18px;
+      border: 1px solid rgba(186, 230, 253, .28);
+      border-radius: 11px;
+      color: #04213b;
+      background: linear-gradient(100deg, #7dd3fc, #38bdf8);
+      box-shadow: 0 8px 26px rgba(14, 165, 233, .2);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 800;
+      transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+    }
+    .landing-enter:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 12px 32px rgba(14, 165, 233, .3); }
+    .landing-enter:focus-visible { outline: 3px solid #e0f2fe; outline-offset: 3px; }
+    .landing-note { margin: 12px 0 0; color: #8299b2; text-align: center; font-size: 10px; }
+    @media (max-width: 720px) {
+      .landing-page { padding: 16px; }
+      .landing-card { grid-template-columns: 1fr; }
+      .landing-copy { padding: 30px 26px 26px; }
+      .landing-brand { margin-bottom: 30px; }
+      .landing-copy h2 { font-size: 38px; }
+      .landing-action { padding: 0 26px 30px; border-left: 0; background: transparent; }
+      .landing-console { display: none; }
+      .landing-enter { margin-top: 0; }
+    }
+  </style>
+</head>
+<body class="bg-blue-950 text-blue-50 font-sans antialiased selection:bg-sky-400 selection:text-blue-950">
+
+  <!-- ===================================================================== -->
+  <!-- 1. USER-FRIENDLY LOGIN SCREEN                                         -->
+  <!-- ===================================================================== -->
+  <section id="login-view" class="landing-page">
+    <canvas id="login-bg-canvas" class="absolute inset-0 w-full h-full pointer-events-auto z-0"></canvas>
+    <div class="landing-card">
+      <div class="landing-copy">
+        <div class="landing-brand">
+          <div class="landing-mark" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M20 3L6 9V19C6 28.5 12 36.2 20 38C28 36.2 34 28.5 34 19V9L20 3Z" fill="#1D4ED8" fill-opacity="0.14" stroke="#7DD3FC" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M12 19H16.5L18.5 14L21.5 25L23.5 19H28" stroke="#7DD3FC" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div><strong>INKANINI RS485</strong><small>Industrial Serial Firewall</small></div>
+        </div>
+        <div class="landing-eyebrow">Industrial OT protection · Modbus RTU / RS-485</div>
+        <h2>Protect legacy equipment. <span>Keep operations moving.</span></h2>
+        <p class="landing-description">
+          Inkanini is being developed as an inline security gateway for industrial equipment that communicates over RS-485.
+          Its goal is to inspect Modbus traffic, apply device and command policies, and give operators a clear view
+          of allowed and rejected activity—without replacing the existing control system.
+        </p>
+        <div class="landing-benefits">
+          <div class="landing-benefit">
+            <span class="landing-benefit-icon" aria-hidden="true">01</span>
+            <div><strong>Inspect industrial traffic</strong><small>Validate Modbus frames, device addresses, function codes, and protected registers.</small></div>
+          </div>
+          <div class="landing-benefit">
+            <span class="landing-benefit-icon" aria-hidden="true">02</span>
+            <div><strong>Enforce edge policies</strong><small>Designed to reject unauthorized writes and malformed frames directly on the serial link.</small></div>
+          </div>
+          <div class="landing-benefit">
+            <span class="landing-benefit-icon" aria-hidden="true">03</span>
+            <div><strong>Support different environments</strong><small>Designed for manufacturing, food processing, cold-chain, and building automation use cases.</small></div>
+          </div>
+        </div>
+      </div>
+      <div class="landing-action">
+        <div class="landing-console">
+          <div class="landing-console-top">
+            <span>INDUSTRIAL RS-485 LINK</span>
+            <span class="landing-live"><i></i>DEMO</span>
+          </div>
+          <div class="landing-line">
+            <div class="landing-device"><b>CONTROL</b><small>HMI / PLC</small></div>
+            <span class="landing-firewall" aria-hidden="true">⬡</span>
+            <div class="landing-device"><b>FIELD DEVICES</b><small>Sensors / Drives</small></div>
+          </div>
+          <div class="landing-console-caption"><strong>One protected serial link.</strong><br>Bakery traffic is one example scenario; the security model applies across industrial sectors.</div>
+        </div>
+        <button type="button" class="landing-enter" onclick="enterWorkspace()">Enter workspace <span aria-hidden="true">→</span></button>
+        <p class="landing-note">Prototype demo · Bakery events are examples. ESP32 Wi-Fi protections are not implemented yet.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 2. AUTHENTICATED FULL-STACK SOC DASHBOARD                             -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col bg-gradient-to-b from-blue-950 via-blue-900 to-slate-950 text-blue-50">
+
+    <!-- Top Navigation & Hardware Status Header -->
+    <header class="bg-blue-900/90 backdrop-blur border-b border-blue-700/80 sticky top-0 z-40 px-4 sm:px-6 py-3 shadow-lg">
+      <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-4">
+
+        <!-- Brand & Unit Info -->
+        <div class="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-start">
+          <div class="flex items-center gap-3">
+            <div class="relative flex items-center justify-center w-11 h-11 rounded-xl bg-sky-50 border border-blue-400/50 shadow-sm">
+              <svg class="w-7 h-7" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M20 3L6 9V19C6 28.5 12 36.2 20 38C28 36.2 34 28.5 34 19V9L20 3Z" fill="#1D4ED8" fill-opacity="0.14" stroke="#1D4ED8" stroke-width="2.4" stroke-linejoin="round"/>
+                <path d="M12 19H16.5L18.5 14L21.5 25L23.5 19H28" stroke="#0284C7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="12" cy="19" r="2.2" fill="#1D4ED8"/>
+                <circle cx="28" cy="19" r="2.2" fill="#0284C7"/>
+              </svg>
+              <span class="absolute -top-1 -right-1 w-3 h-3 bg-emerald-400 rounded-full border-2 border-blue-900 animate-pulse"></span>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h1 class="font-mono font-bold text-base sm:text-lg tracking-tight text-white">INKANINI RS485</h1>
+                <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-sky-500/20 text-sky-200 border border-sky-400/40">INLINE FIREWALL</span>
+              </div>
+              <p class="text-xs text-sky-200/80">Industrial OT • Modbus RTU over RS-485</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Hardware Badges -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full lg:w-auto">
+          <div id="badge-fw" class="bg-blue-950/80 border border-blue-700/80 px-3 py-1.5 rounded-xl flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <div>
+              <div class="text-[10px] font-bold uppercase text-sky-300/70">Dashboard Gateway</div>
+              <div id="badge-fw-text" class="text-xs font-bold text-sky-200 font-mono">LOCAL DEMO</div>
+            </div>
+          </div>
+
+          <div id="badge-relay" class="bg-blue-950/80 border border-blue-700/80 px-3 py-1.5 rounded-xl flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved text-sky-400 text-sm"></i>
+            <div>
+              <div class="text-[10px] font-bold uppercase text-sky-300/70">Demo Relay State</div>
+              <div id="badge-relay-text" class="text-xs font-bold text-sky-200 font-mono">CLOSED (SIMULATED)</div>
+            </div>
+          </div>
+
+          <div class="col-span-2 sm:col-span-1 bg-blue-950/80 border border-blue-700/80 px-3 py-1.5 rounded-xl flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[10px] font-bold uppercase text-sky-300/70">Display Mode</div>
+              <div id="mode-label" class="text-xs font-semibold text-white">Simple English</div>
+            </div>
+            <button onclick="toggleViewMode()" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-blue-950 text-[11px] font-bold transition cursor-pointer">
+              Switch
+            </button>
+          </div>
+        </div>
+
+        <!-- Action Controls & Profile -->
+        <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+          <button onclick="toggleAirGap()" id="btn-airgap" class="px-3 py-1.5 rounded-xl border border-red-400/40 bg-red-950/80 hover:bg-red-900 text-red-200 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-power-off"></i>
+            <span>Simulate Isolation</span>
+          </button>
+          <button onclick="toggleCodeDrawer()" class="px-3 py-1.5 rounded-xl border border-sky-400/40 bg-blue-800/80 hover:bg-blue-700 text-sky-100 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-code text-sky-300"></i>
+            <span>Full-Stack Source</span>
+          </button>
+          <div class="flex items-center gap-2 pl-2 border-l border-blue-700">
+            <span id="user-display" class="text-xs font-semibold text-sky-100 hidden sm:inline">Lerato Khumalo</span>
+            <button onclick="handleLogout()" class="px-2.5 py-1.5 rounded-xl bg-blue-800 hover:bg-blue-700 text-sky-100 text-xs font-semibold transition cursor-pointer">
+              Sign Out
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- Main Dashboard Body -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
+
+      <!-- KPI Summary Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-blue-900/75 border border-blue-700/80 rounded-2xl p-4 shadow-md">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-sky-300/80">Demo Frames Inspected</span>
+            <span class="w-8 h-8 rounded-lg bg-blue-800 text-sky-300 flex items-center justify-center"><i class="fa-solid fa-wave-square text-xs"></i></span>
+          </div>
+          <div id="kpi-total" class="text-3xl font-extrabold text-white font-mono mt-2">0</div>
+          <p class="text-xs text-sky-200/70 mt-1">9600 baud example • simulated traffic</p>
+        </div>
+
+        <div class="bg-blue-900/75 border border-blue-700/80 rounded-2xl p-4 shadow-md">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-sky-300/80">Allowed Requests</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-950/90 text-emerald-300 flex items-center justify-center"><i class="fa-solid fa-check text-xs"></i></span>
+          </div>
+          <div id="kpi-passed" class="text-3xl font-extrabold text-sky-300 font-mono mt-2">0</div>
+          <p class="text-xs text-sky-200/70 mt-1">Requests accepted by the active demo policy</p>
+        </div>
+
+        <div class="bg-blue-900/75 border border-blue-700/80 rounded-2xl p-4 shadow-md">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-sky-300/80">Rejected Requests</span>
+            <span class="w-8 h-8 rounded-lg bg-red-950/90 text-red-300 flex items-center justify-center"><i class="fa-solid fa-shield-virus text-xs"></i></span>
+          </div>
+          <div id="kpi-blocked" class="text-3xl font-extrabold text-red-400 font-mono mt-2">0</div>
+          <p class="text-xs text-sky-200/70 mt-1">Rejected by the active demo policy</p>
+        </div>
+
+        <div class="bg-blue-900/75 border border-blue-700/80 rounded-2xl p-4 shadow-md">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-sky-300/80">Intrusion Strikes</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-950/90 text-amber-300 flex items-center justify-center"><i class="fa-solid fa-bolt text-xs"></i></span>
+          </div>
+          <div id="kpi-strikes" class="text-3xl font-extrabold text-white font-mono mt-2">0 / 3</div>
+          <p class="text-xs text-sky-200/70 mt-1">Demo lockout shown at 3 strikes</p>
+        </div>
+      </div>
+
+      <!-- Visual Hardware Topology & Interactive Simulator -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left: Visual Physical Wire Topology -->
+        <div class="lg:col-span-7 bg-blue-900/75 border border-blue-700/80 rounded-2xl p-5 shadow-md flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-sm font-bold text-white">Inline RS-485 Protection Model</h2>
+              <p class="text-xs text-sky-200/75">Illustrative Modbus traffic flow across a protected serial segment</p>
+            </div>
+            <button onclick="resetRelay()" class="px-3 py-1.5 rounded-xl bg-blue-800 hover:bg-blue-700 border border-sky-400/40 text-sky-100 text-xs font-semibold transition cursor-pointer">
+              Reset Demo Relay
+            </button>
+          </div>
+
+          <!-- 3-Node Diagram -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center my-2">
+            <div class="p-4 rounded-xl bg-blue-950/80 border border-blue-700/80 text-center">
+              <div class="w-10 h-10 mx-auto rounded-xl bg-blue-800 text-sky-300 flex items-center justify-center mb-2">
+                <i class="fa-solid fa-sliders"></i>
+              </div>
+              <div class="text-xs font-bold text-white">Control System</div>
+              <div class="text-[11px] text-sky-200/70 mt-0.5">HMI / PLC / SCADA</div>
+            </div>
+
+            <div id="firewall-node-card" class="p-4 rounded-xl bg-gradient-to-b from-blue-800 to-sky-900 border-2 border-sky-400 text-center shadow-md transition-all">
+              <div class="w-10 h-10 mx-auto rounded-xl bg-sky-400 text-blue-950 flex items-center justify-center mb-2 font-bold">
+                <i class="fa-solid fa-shield-halved"></i>
+              </div>
+              <div class="text-xs font-bold text-white">Inkanini RS-485 Gateway</div>
+              <div id="firewall-node-status" class="text-[11px] font-semibold text-sky-200 mt-0.5">Inspecting demo traffic</div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-blue-950/80 border border-blue-700/80 text-center">
+              <div class="w-10 h-10 mx-auto rounded-xl bg-blue-800 text-sky-300 flex items-center justify-center mb-2">
+                <i class="fa-solid fa-fire-burner"></i>
+              </div>
+              <div class="text-xs font-bold text-white">Industrial Equipment</div>
+              <div class="text-[11px] text-sky-200/70 mt-0.5">Example: oven / mixer</div>
+            </div>
+          </div>
+
+          <!-- Interactive Demo Simulator Buttons -->
+          <div class="mt-4 pt-4 border-t border-blue-700/70">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <span class="text-xs font-bold text-sky-100">Example Traffic (Bakery Demo):</span>
+              <label class="inline-flex items-center gap-2 text-xs font-medium text-sky-200 cursor-pointer">
+                <input type="checkbox" id="auto-sim-check" onchange="toggleAutoSim(this)" class="rounded border-sky-400 text-sky-500 focus:ring-sky-400">
+                <span>Auto-run example traffic</span>
+              </label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="simulateEvent('normal')" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-blue-950 text-xs font-bold transition cursor-pointer">
+                + Normal Oven Check (180°C)
+              </button>
+              <button onclick="simulateEvent('override')" class="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition cursor-pointer">
+                ! Simulate Rogue Oven Spike (350°C)
+              </button>
+              <button onclick="simulateEvent('corrupt')" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition cursor-pointer">
+                ! Simulate Mixer Jam / Bus Attack
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Live Throughput Chart -->
+        <div class="lg:col-span-5 bg-blue-900/75 border border-blue-700/80 rounded-2xl p-5 shadow-md flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-bold text-white">Traffic &amp; Threat Telemetry (Demo)</h2>
+              <p class="text-xs text-sky-200/75">Allowed requests vs. rejected example traffic</p>
+            </div>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-950 text-sky-300 border border-sky-500/40">DEMO</span>
+          </div>
+          <div class="relative flex-1 min-h-[190px] w-full">
+            <canvas id="telemetry-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Live Inspection Log & Bare-Metal Console -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Live Packet Table -->
+        <div class="lg:col-span-8 bg-blue-900/75 border border-blue-700/80 rounded-2xl shadow-md overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-blue-700/80 flex flex-wrap items-center justify-between gap-2 bg-blue-950/60">
+            <h2 class="text-sm font-bold text-white">Real-Time Security Event Log</h2>
+            <div class="flex items-center gap-3">
+              <button onclick="exportEventLog()" class="px-3 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-blue-950 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-file-export"></i>
+                <span>Export Log</span>
+              </button>
+              <button onclick="clearEvents()" class="text-xs font-semibold text-sky-300 hover:text-white cursor-pointer">Clear Log</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-80 overflow-y-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-blue-950/90 text-sky-300/80 uppercase border-b border-blue-800 sticky top-0">
+                <tr>
+                  <th class="py-2.5 px-4">Time</th>
+                  <th class="py-2.5 px-4">Action</th>
+                  <th class="py-2.5 px-4">What Happened</th>
+                  <th class="py-2.5 px-4">Technical Reason</th>
+                </tr>
+              </thead>
+              <tbody id="event-table-body" class="divide-y divide-blue-800/70">
+                <tr>
+                  <td colspan="4" class="py-8 text-center text-sky-300/60">
+                    Click a scenario button above or enable Auto-Simulate to view live packet protection.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Hardware UART Console -->
+        <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl shadow-sm overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+            <span class="text-xs font-mono font-bold text-sky-400">Sample Firmware UART Output</span>
+            <span class="text-[10px] font-mono text-slate-400">/dev/ttyUSB0</span>
+          </div>
+          <div id="uart-console" class="p-4 font-mono text-[11px] text-slate-300 space-y-1.5 overflow-y-auto max-h-80 flex-1">
+            <div class="text-sky-400">[BOOT] Inkanini RS485 Inline Firewall v1.0 initialized.</div>
+            <div class="text-emerald-400">[READY] Whitelist active (FC 0x01-0x04). Monitoring bus...</div>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 3. FULL-STACK CODE & ARCHITECTURE DRAWER                              -->
+  <!-- ===================================================================== -->
+  <div id="code-drawer" class="hidden fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex justify-end">
+    <div class="w-full max-w-2xl bg-white h-full shadow-2xl border-l border-blue-200 flex flex-col">
+      <div class="px-5 py-4 border-b border-blue-100 flex items-center justify-between bg-sky-50">
+        <div>
+          <h3 class="font-bold text-sm text-slate-900">Inkanini RS485 Full-Stack Source Code</h3>
+          <p class="text-xs text-slate-500">AVR firmware example + Node.js local telemetry gateway</p>
+        </div>
+        <button onclick="toggleCodeDrawer()" class="px-3 py-1.5 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-xs font-semibold text-blue-900 cursor-pointer">
+          Close
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-5 text-xs flex-1">
+        <p class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950">
+          Prototype note: this example firmware is AVR-specific and is not the ESP32 Wi-Fi security implementation.
+          The current gateway also has no TLS or API authentication. Do not expose this demo to an untrusted network.
+        </p>
+        <div>
+          <div class="font-bold text-blue-800 mb-1.5 font-mono">1. firmware/src/modbus.c (AVR Modbus Filter Example)</div>
+          <pre class="bg-slate-950 text-sky-100 p-3.5 rounded-xl overflow-x-auto font-mono text-[11px] leading-relaxed">bool inspect_modbus_packet(uint8_t *frame, uint16_t len, bool *is_rogue_write) {
+    *is_rogue_write = false;
+    if (len &lt; 4) return false;
+
+    uint16_t rx_crc = ((uint16_t)frame[len - 1] &lt;&lt; 8) | frame[len - 2];
+    if (rx_crc != calculate_modbus_crc(frame, len - 2)) return false;
+
+    // Only allow safe read function codes (0x01 - 0x04)
+    if (!is_whitelisted_function(frame[1])) {
+        *is_rogue_write = true;
+        return false; // Drop rogue write override inline!
+    }
+    return true;
+}</pre>
+        </div>
+
+        <div>
+          <div class="font-bold text-blue-800 mb-1.5 font-mono">2. gateway/server.js (Node.js Serial Bridge)</div>
+          <pre class="bg-slate-950 text-sky-100 p-3.5 rounded-xl overflow-x-auto font-mono text-[11px] leading-relaxed">const port = new SerialPort({ path: 'COM3', baudRate: 9600 });
+const parser = port.pipe(new ReadlineParser({ delimiter: '\r\n' }));
+
+parser.on('data', (line) =&gt; {
+  const packet = JSON.parse(line.trim());
+  io.emit('firewall_packet', { ...packet, timestamp: new Date().toISOString() });
+});</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 4. INTERACTIVE APPLICATION SCRIPT                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    let isLoggedIn = false;
+    let isSimpleMode = true;
+    let isAirGapped = false;
+    let totalCount = 0;
+    let passedCount = 0;
+    let blockedCount = 0;
+    let strikes = 0;
+    let autoSimTimer = null;
+    const events = [];
+    const safeSeries = [10, 12, 11, 14, 13, 15, 14, 16, 15, 17];
+    const threatSeries = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+    const socket = typeof io === 'function' ? io() : null;
+
+    // Interactive moving wave/particle background on the login screen
+    (function initLoginBackground() {
+      const canvas = document.getElementById('login-bg-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const pointer = { x: null, y: null };
+      const nodes = [];
+
+      function resizeLoginCanvas() {
+        canvas.width = canvas.offsetWidth || window.innerWidth;
+        canvas.height = canvas.offsetHeight || window.innerHeight;
+        if (nodes.length === 0) {
+          const count = Math.min(48, Math.floor((canvas.width * canvas.height) / 26000));
+          for (let i = 0; i < count; i++) {
+            nodes.push({
+              x: Math.random() * canvas.width,
+              y: Math.random() * canvas.height,
+              vx: (Math.random() - 0.5) * 0.7,
+              vy: (Math.random() - 0.5) * 0.7,
+              r: 2 + Math.random() * 2.5
+            });
+          }
+        }
+      }
+
+      window.addEventListener('resize', resizeLoginCanvas);
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        pointer.x = e.clientX - rect.left;
+        pointer.y = e.clientY - rect.top;
+      });
+      canvas.addEventListener('mouseleave', () => {
+        pointer.x = null;
+        pointer.y = null;
+      });
+
+      resizeLoginCanvas();
+      let phase = 0;
+
+      function animate() {
+        phase += 0.018;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Moving RS485 differential wave lines
+        for (let w = 0; w < 3; w++) {
+          ctx.beginPath();
+          ctx.strokeStyle = w === 0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(96, 165, 250, 0.14)';
+          ctx.lineWidth = 2;
+          for (let x = 0; x <= canvas.width; x += 18) {
+            const baseY = canvas.height * (0.25 + w * 0.25);
+            const y = baseY + Math.sin(x * 0.008 + phase + w) * 28;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        // Interactive connected telemetry nodes
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          n.x += n.vx;
+          n.y += n.vy;
+          if (n.x < 0 || n.x > canvas.width) n.vx *= -1;
+          if (n.y < 0 || n.y > canvas.height) n.vy *= -1;
+
+          if (pointer.x !== null && pointer.y !== null) {
+            const dx = pointer.x - n.x;
+            const dy = pointer.y - n.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 140 && dist > 1) {
+              n.x += (dx / dist) * 0.6;
+              n.y += (dy / dist) * 0.6;
+            }
+          }
+
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.55)';
+          ctx.fill();
+
+          for (let j = i + 1; j < nodes.length; j++) {
+            const m = nodes[j];
+            const d = Math.hypot(n.x - m.x, n.y - m.y);
+            if (d < 125) {
+              ctx.beginPath();
+              ctx.strokeStyle = `rgba(56, 189, 248, ${0.22 * (1 - d / 125)})`;
+              ctx.lineWidth = 1;
+              ctx.moveTo(n.x, n.y);
+              ctx.lineTo(m.x, m.y);
+              ctx.stroke();
+            }
+          }
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      animate();
+    })();
+
+    function enterWorkspace() {
+      isLoggedIn = true;
+      document.getElementById('user-display').textContent = 'Industrial Operator';
+      document.getElementById('login-view').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      window.requestAnimationFrame(() => {
+        resizeAndDrawChart();
+        simulateEvent('normal');
+        simulateEvent('normal');
+      });
+    }
+
+    function handleLogout() {
+      isLoggedIn = false;
+      if (autoSimTimer) {
+        clearInterval(autoSimTimer);
+        autoSimTimer = null;
+        document.getElementById('auto-sim-check').checked = false;
+      }
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-view').classList.remove('hidden');
+    }
+
+    function toggleViewMode() {
+      isSimpleMode = !isSimpleMode;
+      document.getElementById('mode-label').textContent = isSimpleMode ? 'Simple English' : 'Raw Modbus Hex';
+      renderEventTable();
+    }
+
+    function toggleCodeDrawer() {
+      document.getElementById('code-drawer').classList.toggle('hidden');
+    }
+
+    function toggleAirGap() {
+      isAirGapped = !isAirGapped;
+      const relayText = document.getElementById('badge-relay-text');
+      const nodeStatus = document.getElementById('firewall-node-status');
+
+      if (isAirGapped) {
+        relayText.textContent = 'OPEN (SIMULATED)';
+        relayText.className = 'text-xs font-bold text-red-700 font-mono';
+        nodeStatus.textContent = 'Demo segment isolated';
+        appendConsole('[DEMO] Segment isolation shown in the dashboard only.', 'text-amber-400');
+      } else {
+        resetRelay();
+      }
+    }
+
+    function resetRelay() {
+      isAirGapped = false;
+      strikes = 0;
+      document.getElementById('kpi-strikes').textContent = '0 / 3';
+      const relayText = document.getElementById('badge-relay-text');
+      const relayBadge = document.getElementById('badge-relay');
+      const nodeStatus = document.getElementById('firewall-node-status');
+
+      relayBadge.className = 'bg-blue-950/80 border border-blue-700/80 px-3 py-1.5 rounded-xl flex items-center gap-2';
+      relayText.textContent = 'CLOSED (SIMULATED)';
+      relayText.className = 'text-xs font-bold text-sky-700 font-mono';
+      nodeStatus.textContent = 'Inspecting demo traffic';
+      appendConsole('[DEMO] Relay state reset in the dashboard simulation.', 'text-sky-400');
+    }
+
+    function simulateEvent(type) {
+      if (isAirGapped) {
+        appendConsole('[DROP] Line air-gapped; frame discarded.', 'text-amber-400');
+        return;
+      }
+
+      totalCount++;
+      let item;
+
+      if (type === 'normal') {
+        passedCount++;
+        strikes = 0;
+        item = {
+          time: new Date().toLocaleTimeString(),
+          verdict: 'PASSED',
+          simpleText: 'Deck Oven #1 Temp & Conveyor Check (180°C • Batch Safe)',
+          rawHex: '01 03 00 00 00 02 C4 0B',
+          reason: 'Safe Read Request (FC 0x03)'
+        };
+        appendConsole(`[PASS] ${item.rawHex} -> Example read request accepted by demo policy.`, 'text-emerald-400');
+      } else if (type === 'override') {
+        blockedCount++;
+        strikes++;
+        item = {
+          time: new Date().toLocaleTimeString(),
+          verdict: 'BLOCKED',
+          simpleText: 'Blocked Hacker Command to Overheat Oven to 350°C (Loaves Saved!)',
+          rawHex: '01 06 00 01 0D AC D8 B4',
+          reason: 'Unauthorized Write Command (FC 0x06)'
+        };
+        appendConsole(`[BLOCK] ${item.rawHex} -> Example unauthorized write rejected by demo policy.`, 'text-rose-400');
+      } else {
+        blockedCount++;
+        strikes++;
+        item = {
+          time: new Date().toLocaleTimeString(),
+          verdict: 'BLOCKED',
+          simpleText: 'Blocked Rogue Dough Mixer Over-Speed & Comms Loss Attack',
+          rawHex: '01 10 00 00 00 02 04 FF FF 12 34',
+          reason: 'Modbus Fuzzing / CRC16 Error'
+        };
+        appendConsole(`[BLOCK] ${item.rawHex} -> Example malformed frame rejected by demo policy.`, 'text-amber-400');
+      }
+
+      document.getElementById('kpi-total').textContent = totalCount;
+      document.getElementById('kpi-passed').textContent = passedCount;
+      document.getElementById('kpi-blocked').textContent = blockedCount;
+      document.getElementById('kpi-strikes').textContent = `${Math.min(strikes, 3)} / 3`;
+
+      if (strikes >= 3) {
+        const relayBadge = document.getElementById('badge-relay');
+        const relayText = document.getElementById('badge-relay-text');
+        relayBadge.className = 'bg-red-50 border border-red-300 px-3 py-1.5 rounded-xl flex items-center gap-2 animate-pulse';
+        relayText.textContent = 'TRIPPED (LOCKED)';
+        relayText.className = 'text-xs font-bold text-red-700 font-mono';
+        document.getElementById('firewall-node-status').textContent = 'Demo lockout (3 strikes)';
+        appendConsole('[DEMO] Three strikes reached; simulated relay marked open.', 'text-red-500 font-bold');
+      }
+
+      events.unshift(item);
+      if (events.length > 35) events.pop();
+      renderEventTable();
+
+      safeSeries.shift();
+      safeSeries.push(type === 'normal' ? 15 + Math.floor(Math.random() * 5) : 12);
+      threatSeries.shift();
+      threatSeries.push(type === 'normal' ? 0 : 8 + Math.floor(Math.random() * 4));
+      resizeAndDrawChart();
+    }
+
+    function recordGatewayEvent(packet) {
+      if (!packet || typeof packet !== 'object' || isAirGapped) return;
+
+      const verdictText = String(packet.verdict || packet.status || '');
+      const typeText = String(packet.type || packet.eventType || '');
+      const isBlocked = /BLOCK|REJECT|DENY|FAULT|ATTACK|OVERRIDE|CORRUPT/i.test(
+        verdictText || typeText
+      );
+      const timestamp = packet.timestamp ? new Date(packet.timestamp) : new Date();
+      const item = {
+        time: Number.isNaN(timestamp.getTime())
+          ? new Date().toLocaleTimeString()
+          : timestamp.toLocaleTimeString(),
+        verdict: isBlocked ? 'BLOCKED' : 'PASSED',
+        simpleText: String(
+          packet.simpleText || packet.message || packet.description || packet.type || 'RS-485 event received'
+        ),
+        rawHex: String(packet.rawHex || packet.frame || packet.hex || ''),
+        reason: String(packet.reason || packet.detail || 'Received from Wokwi gateway')
+      };
+
+      totalCount++;
+      if (isBlocked) {
+        blockedCount++;
+        strikes = Number.isFinite(Number(packet.strikes))
+          ? Number(packet.strikes)
+          : strikes + 1;
+      } else {
+        passedCount++;
+        if (Number.isFinite(Number(packet.strikes))) {
+          strikes = Number(packet.strikes);
+        }
+      }
+
+      document.getElementById('kpi-total').textContent = totalCount;
+      document.getElementById('kpi-passed').textContent = passedCount;
+      document.getElementById('kpi-blocked').textContent = blockedCount;
+      document.getElementById('kpi-strikes').textContent = `${Math.min(strikes, 3)} / 3`;
+
+      events.unshift(item);
+      if (events.length > 35) events.pop();
+      renderEventTable();
+      appendConsole(`[WOKWI] ${item.verdict}: ${item.simpleText}`, isBlocked ? 'text-rose-400' : 'text-sky-400');
+
+      safeSeries.shift();
+      safeSeries.push(isBlocked ? 12 : 16);
+      threatSeries.shift();
+      threatSeries.push(isBlocked ? 9 : 0);
+      resizeAndDrawChart();
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function toggleAutoSim(checkbox) {
+      if (checkbox.checked) {
+        autoSimTimer = setInterval(() => {
+          const r = Math.random();
+          if (r < 0.7) simulateEvent('normal');
+          else if (r < 0.9) simulateEvent('override');
+          else simulateEvent('corrupt');
+        }, 1600);
+      } else if (autoSimTimer) {
+        clearInterval(autoSimTimer);
+        autoSimTimer = null;
+      }
+    }
+
+    function clearEvents() {
+      events.length = 0;
+      renderEventTable();
+    }
+
+    function exportEventLog() {
+      if (events.length === 0) {
+        appendConsole('[EXPORT] No security events available to export yet.', 'text-amber-400');
+        return;
+      }
+
+      const headers = ['Timestamp', 'Action', 'Description', 'Raw Hex', 'Technical Reason'];
+      const rows = events.map(ev => [
+        ev.time,
+        ev.verdict,
+        ev.simpleText,
+        ev.rawHex,
+        ev.reason
+      ]);
+
+      const csvContent = [headers, ...rows]
+        .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      link.href = url;
+      link.download = `inkanini-rs485-event-log-${stamp}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      appendConsole(`[EXPORT] Downloaded ${events.length} security demo events to CSV.`, 'text-sky-400');
+    }
+
+    function renderEventTable() {
+      const tbody = document.getElementById('event-table-body');
+      if (events.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-sky-300/60">No events logged yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = events.map(ev => {
+        const isBlocked = ev.verdict === 'BLOCKED';
+        const badge = isBlocked
+          ? 'bg-red-950/90 text-red-300 border border-red-400/50'
+          : 'bg-sky-500/20 text-sky-200 border border-sky-400/40';
+        const desc = isSimpleMode
+          ? escapeHtml(ev.simpleText)
+          : `<span class="font-mono text-sky-200">${escapeHtml(ev.rawHex)}</span>`;
+        return `
+          <tr class="${isBlocked ? 'bg-red-950/35' : 'hover:bg-blue-800/45'}">
+            <td class="py-2.5 px-4 font-mono text-sky-300/75">${escapeHtml(ev.time)}</td>
+            <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${badge}">${escapeHtml(ev.verdict)}</span></td>
+            <td class="py-2.5 px-4 font-medium text-white">${desc}</td>
+            <td class="py-2.5 px-4 text-sky-200/80">${escapeHtml(ev.reason)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function appendConsole(text, color) {
+      const box = document.getElementById('uart-console');
+      const div = document.createElement('div');
+      div.className = color;
+      div.textContent = text;
+      box.appendChild(div);
+      if (box.children.length > 50) box.removeChild(box.firstChild);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function resizeAndDrawChart() {
+      const canvas = document.getElementById('telemetry-canvas');
+      if (!canvas || !canvas.parentElement) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (!rect.width) return;
+      canvas.width = rect.width;
+      canvas.height = rect.height || 190;
+
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const pad = 20;
+      const plotW = w - pad * 2;
+      const plotH = h - pad * 2;
+      const maxVal = 24;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Subtle blue grid
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.16)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 3; i++) {
+        const y = pad + (plotH / 3) * i;
+        ctx.beginPath();
+        ctx.moveTo(pad, y);
+        ctx.lineTo(w - pad, y);
+        ctx.stroke();
+      }
+
+      // Safe traffic curve (Sky Blue)
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      safeSeries.forEach((v, i) => {
+        const x = pad + (plotW / (safeSeries.length - 1)) * i;
+        const y = pad + plotH - (v / maxVal) * plotH;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Blocked threat spikes (Crimson)
+      ctx.strokeStyle = '#F87171';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      threatSeries.forEach((v, i) => {
+        const x = pad + (plotW / (threatSeries.length - 1)) * i;
+        const y = pad + plotH - (v / maxVal) * plotH;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    if (socket) {
+      socket.on('connect', () => {
+        const badge = document.getElementById('badge-fw-text');
+        if (badge) {
+          badge.textContent = 'GATEWAY LINKED';
+          badge.className = 'text-xs font-bold text-sky-200 font-mono';
+        }
+      });
+
+      socket.on('disconnect', () => {
+        const badge = document.getElementById('badge-fw-text');
+        if (badge) {
+          badge.textContent = 'GATEWAY OFFLINE';
+          badge.className = 'text-xs font-bold text-red-300 font-mono';
+        }
+      });
+
+      socket.on('firewall_packet', (packet) => {
+        if (!isLoggedIn) return;
+        recordGatewayEvent(packet);
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (isLoggedIn) resizeAndDrawChart();
+    });
+  </script>
+</body>
+</html>
